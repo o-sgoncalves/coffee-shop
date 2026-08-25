@@ -1,0 +1,36 @@
+# Dockerfile.inseguro — NÃO usar em produção
+# Existe só na branch dockerfile-inseguro-demo, para fins didáticos
+# Representa como a maioria dos tutoriais ensinaria a containerizar o coffee-shop
+
+# PROBLEMA 1: single-stage — a imagem que builda é a MESMA que vai pra produção
+FROM node:18
+
+WORKDIR /coffee-shop
+
+# PROBLEMA 2: copia o repositório inteiro para dentro da imagem
+# sem um .dockerignore que realmente filtre isso, vai .git, vagrant/, logs,
+# .npmrc e qualquer outro arquivo de desenvolvimento junto
+COPY . .
+
+# PROBLEMA 3: ferramentas de build instaladas globalmente, direto na imagem final
+# typescript, ts-node e todas as devDependencies (Angular CLI incluso, via
+# postinstall) ficam GRAVADAS na imagem que vai rodar em produção
+RUN npm install -g typescript ts-node
+RUN npm install
+
+# PROBLEMA 4: secret hardcoded na imagem
+# qualquer pessoa com acesso à imagem consegue extrair isso com docker history
+ENV SESSION_SECRET=supersecreto123
+ENV NPM_TOKEN=npm_hardcoded_token_abc123xyz
+
+# PROBLEMA 5: processo roda como root (sem USER declarado = root)
+# a própria imagem node:18 já vem com um usuário "node" (uid 1000) pronto —
+# e praticamente ninguém usa
+
+# PROBLEMA 6: sem HEALTHCHECK
+# o orquestrador não tem como saber se o processo Node travou por dentro
+# (event loop bloqueado, memory leak) mesmo com o container "rodando"
+
+EXPOSE 3000
+
+CMD ["npm", "start"]
